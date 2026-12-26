@@ -8,6 +8,10 @@
     "node": ">=20"
   },
   "scripts": {
+    "app": "tsx scripts/app.ts",
+    "demo": "tsx scripts/demo.ts",
+    "mock": "tsx mock/main.ts",
+    "callguard": "tsx src/cli.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test $(find test -name \"*.test.ts\" | sort)"
   },
@@ -15,8 +19,9 @@
     "@lunnoa/client": "4.0.0"
   },
   "devDependencies": {
-    "typescript": "7.1.2",
+    "@types/node": "20.19.43",
+    "ajv": "8.20.0",
     "tsx": "4.23.16",
-    "@types/node": "20.19.43"
+    "typescript": "7.1.2"
   }
 }

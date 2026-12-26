@@ -1,0 +1,121 @@
+{
+  "$schema": "../../node_modules/@lunnoa/client/schemas/workflow.schema.json",
+  "kind": "workflow",
+  "format": "steps",
+  "slug": "route-line",
+  "name": "Route one call line",
+  "description": "Takes the compliance judge's answer for one salesperson line and routes it: clear breach -> flag, clear pass -> pass, unsure -> a person approves or rejects. Thresholds: confidence 0.80. Illustrative rules, made-up calls.",
+  "trigger": {
+    "id": "flow-control_trigger_manual",
+    "name": "Judged line",
+    "inputs": [
+      { "id": "callId", "label": "Call", "inputType": "text", "required": { "missingMessage": "Call is required" } },
+      { "id": "lineIndex", "label": "Line number", "inputType": "number", "required": { "missingMessage": "Line number is required" } },
+      { "id": "text", "label": "Exact words", "inputType": "text", "required": { "missingMessage": "Exact words is required" } },
+      { "id": "ruleId", "label": "Rule", "inputType": "text", "required": { "missingMessage": "Rule is required" } },
+      { "id": "breach", "label": "Breach (true/false)", "inputType": "text", "required": { "missingMessage": "Breach (true/false) is required" } },
+      { "id": "confidence", "label": "Confidence (0.00-1.00)", "inputType": "text", "required": { "missingMessage": "Confidence (0.00-1.00) is required" } },
+      { "id": "quote", "label": "Quoted words", "inputType": "text" },
+      { "id": "reason", "label": "Reason", "inputType": "text" }
+    ]
+  },
+  "steps": [
+    {
+      "key": "route",
+      "name": "Route by confidence",
+      "use": { "id": "flow-control_action_conditional-paths" },
+      "input": {},
+      "paths": [
+        {
+          "label": "Flag",
+          "when": [
+            [
+              { "field": "={{step:trigger,breach}}", "condition": "equals", "value": "true" },
+              { "field": "={{step:trigger,confidence}}", "condition": "is_greater_than_or_equal_to", "value": "0.80" }
+            ]
+          ],
+          "steps": [
+            {
+              "key": "flagged",
+              "name": "Record flag",
+              "use": { "id": "text_action_concatenate" },
+              "input": {
+                "texts": ["FLAG ", "={{step:trigger,ruleId}}", ": ", "={{step:trigger,text}}"]
+              }
+            }
+          ]
+        },
+        {
+          "label": "Pass",
+          "when": [
+            [
+              { "field": "={{step:trigger,breach}}", "condition": "equals", "value": "false" },
+              { "field": "={{step:trigger,confidence}}", "condition": "is_greater_than_or_equal_to", "value": "0.80" }
+            ]
+          ],
+          "steps": [
+            {
+              "key": "passed",
+              "name": "Record pass",
+              "use": { "id": "text_action_concatenate" },
+              "input": { "texts": ["PASS: ", "={{step:trigger,text}}"] }
+            }
+          ]
+        },
+        {
+          "label": "Review",
+          "when": [
+            [{ "field": "={{step:trigger,confidence}}", "condition": "is_less_than", "value": "0.80" }]
+          ],
+          "steps": [
+            {
+              "key": "review",
+              "name": "Compliance review",
+              "use": { "id": "flow-control_action_request" },
+              "input": {
+                "type": "approval",
+                "title": "Unsure call line: is this a breach?",
+                "instructions": "The compliance judge was not sure about this salesperson line. **Approve** if it IS a breach of the rule. **Reject** if it is NOT a breach. Rules are illustrative, not legal advice.",
+                "details": {
+                  "Call": "={{step:trigger,callId}}",
+                  "Line": "={{step:trigger,lineIndex}}",
+                  "Exact words": "={{step:trigger,text}}",
+                  "Rule": "={{step:trigger,ruleId}}",
+                  "Judge said breach": "={{step:trigger,breach}}",
+                  "Judge confidence": "={{step:trigger,confidence}}",
+                  "Judge reason": "={{step:trigger,reason}}"
+                },
+                "roleIds": ["Compliance"],
+                "expiryHours": 48
+              },
+              "paths": [
+                {
+                  "label": "Approved",
+                  "steps": [
+                    {
+                      "key": "confirmed",
+                      "name": "Record confirmed breach",
+                      "use": { "id": "text_action_concatenate" },
+                      "input": { "texts": ["CONFIRMED BREACH ", "={{step:trigger,ruleId}}", ": ", "={{step:trigger,text}}"] }
+                    }
+                  ]
+                },
+                {
+                  "label": "Rejected",
+                  "steps": [
+                    {
+                      "key": "cleared",
+                      "name": "Record cleared",
+                      "use": { "id": "text_action_concatenate" },
+                      "input": { "texts": ["CLEARED: ", "={{step:trigger,text}}"] }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

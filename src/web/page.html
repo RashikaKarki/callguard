@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CallGuard</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --panel: #ffffff; --ink: #1b2130; --muted: #636b7a; --line: #e2e5ea; --soft: #f0f2f5;
+    --accent: #3256d6; --accent-ink: #ffffff;
+    --flag: #c0392b; --flag-bg: #fdeeec; --review: #a35a00; --review-bg: #fff4e2; --pass: #2e7d4f; --pass-bg: #ebf6ef;
+    --mock: #8a1c1c; --mark: #ffe28a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --panel: #1b1f27; --ink: #e6e8ec; --muted: #9aa2b1; --line: #2c323d; --soft: #232833;
+      --accent: #6d8cff; --accent-ink: #0d1020;
+      --flag: #ff7b6b; --flag-bg: #3a1f1d; --review: #ffb454; --review-bg: #3a2c17; --pass: #6fd39b; --pass-bg: #1a3326;
+      --mock: #b13a3a; --mark: #6b5a17;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button, select, textarea { font: inherit; color: inherit; }
+  .mock { background: var(--mock); color: #fff; padding: 8px 24px; font-size: 13px; font-weight: 600; }
+  header { display: flex; align-items: center; gap: 16px; padding: 16px 24px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 20px; letter-spacing: -0.01em; }
+  header .conn { color: var(--muted); font-size: 13px; }
+  header .conn code { color: var(--ink); }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 16px 24px 0; }
+  .step { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 13px; color: var(--muted); }
+  .step b { color: var(--ink); display: block; font-size: 14px; }
+  main { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); gap: 16px; padding: 16px 24px 32px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; }
+  h2 { margin: 0 0 4px; font-size: 16px; }
+  .sub { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+  .calls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .callbtn { text-align: left; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); cursor: pointer; }
+  .callbtn[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .callbtn b { display: block; font-size: 14px; }
+  .callbtn span { font-size: 12px; color: var(--muted); }
+  .primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 8px; padding: 8px 16px; font-weight: 600; cursor: pointer; }
+  .primary:disabled { opacity: .55; cursor: default; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .summary { color: var(--muted); font-size: 13px; }
+  .transcript { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+  .line { border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; padding: 8px 12px; background: var(--panel); }
+  .line.customer { background: var(--soft); border-left-color: transparent; color: var(--muted); }
+  .line.pending { opacity: .5; }
+  .line.flag { border-left-color: var(--flag); background: var(--flag-bg); }
+  .line.review { border-left-color: var(--review); background: var(--review-bg); }
+  .line.pass { border-left-color: var(--pass); }
+  .who { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+  .badge { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; letter-spacing: .03em; }
+  .badge.flag { background: var(--flag); color: #fff; } .badge.review { background: var(--review); color: #fff; }
+  .badge.pass { background: var(--pass); color: #fff; } .badge.error { background: var(--muted); color: #fff; }
+  mark { background: var(--mark); color: inherit; padding: 0 2px; border-radius: 3px; }
+  .why { margin-top: 6px; font-size: 13px; color: var(--muted); display: grid; gap: 4px; }
+  .conf { display: flex; align-items: center; gap: 8px; }
+  .bar { position: relative; width: 140px; height: 6px; border-radius: 3px; background: var(--line); }
+  .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--ink); }
+  .bar s { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--accent); left: 80%; }
+  .tabs { display: flex; gap: 4px; background: var(--soft); padding: 3px; border-radius: 9px; margin-bottom: 12px; }
+  .tabs button { flex: 1; border: 0; background: transparent; padding: 6px 8px; border-radius: 7px; cursor: pointer; font-size: 13px; color: var(--muted); }
+  .tabs button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  .card { border: 1px solid var(--line); border-left: 4px solid var(--review); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+  .card.approved { border-left-color: var(--flag); } .card.rejected { border-left-color: var(--pass); }
+  .card .meta { font-size: 12px; color: var(--muted); }
+  .card .quote { margin: 6px 0; }
+  .card textarea { width: 100%; min-height: 34px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+  .actions { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+  .approve, .reject, .ghost { border-radius: 7px; padding: 6px 12px; cursor: pointer; background: transparent; font-weight: 600; }
+  .approve { border: 1px solid var(--flag); color: var(--flag); } .reject { border: 1px solid var(--pass); color: var(--pass); }
+  .ghost { border: 1px solid var(--line); color: var(--ink); font-weight: 500; }
+  .err { color: var(--flag); font-size: 13px; margin-top: 6px; }
+  .empty { color: var(--muted); font-size: 13px; padding: 12px 0; }
+  dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); max-width: 720px; width: calc(100% - 32px); padding: 20px; }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  dialog h3 { margin: 0 0 4px; } dialog dl { display: grid; grid-template-columns: 170px 1fr; gap: 4px 12px; font-size: 14px; }
+  dialog dt { color: var(--muted); } dialog dd { margin: 0; word-break: break-word; }
+  dialog code { font-size: 12px; }
+  footer { color: var(--muted); font-size: 12px; padding: 0 24px 24px; }
+  @media (max-width: 900px) { main, .steps, .calls { grid-template-columns: 1fr; } main, .steps { padding-left: 16px; padding-right: 16px; } }
+</style>
+</head>
+<body>
+<div class="mock" id="mock" hidden>Connected to a MOCK Lunnoa server, not real Lunnoa. The judge's answers are hand-written, not AI.</div>
+<header>
+  <h1>CallGuard</h1>
+  <span class="conn" id="conn">Connecting…</span>
+</header>
+
+<div class="steps">
+  <div class="step"><b>1. Replay a call</b>Pick a call and press Replay. Each salesperson line is judged by the Lunnoa agent and routed by the Lunnoa workflow.</div>
+  <div class="step"><b>2. Review unsure lines</b>Lines below 0.80 confidence wait in the Lunnoa Requests inbox. Approve = it is a breach. Reject = it is not.</div>
+  <div class="step"><b>3. Check the record</b>Open a decided request to see the attestation Lunnoa keeps: what the reviewer saw, the policy and who decided.</div>
+</div>
+
+<main>
+  <section>
+    <h2>Calls</h2>
+    <p class="sub">Made-up calls with a made-up lender. Only the salesperson's lines are judged.</p>
+    <div class="calls" id="calls"></div>
+    <div class="row">
+      <button class="primary" id="replay">Replay call</button>
+      <span class="summary" id="summary"></span>
+    </div>
+    <div class="transcript" id="transcript"></div>
+  </section>
+
+  <section>
+    <h2>Review inbox</h2>
+    <p class="sub">Lunnoa Requests for the Compliance role. Four-eyes: whoever started the run may not decide it.</p>
+    <div class="tabs" role="group" aria-label="Acting as">
+      <button id="as-reviewer" aria-pressed="true">Acting as: compliance reviewer</button>
+      <button id="as-runner" aria-pressed="false">Acting as: account that started the run</button>
+    </div>
+    <div class="tabs" role="group" aria-label="Inbox">
+      <button id="tab-pending" aria-pressed="true">Waiting</button>
+      <button id="tab-done" aria-pressed="false">Decided</button>
+    </div>
+    <div id="inbox"></div>
+  </section>
+</main>
+
+<footer>Rules are illustrative only and not legal advice. CallGuard talks to Lunnoa only through the official @lunnoa/client SDK.</footer>
+
+<dialog id="attestation">
+  <h3>Attestation</h3>
+  <p class="sub">Lunnoa's audit record for one request. The request hash proves exactly what the reviewer was shown.</p>
+  <div id="att-body"></div>
+  <div class="actions"><button class="ghost" id="att-close">Close</button></div>
+</dialog>
+
+<script>
+function el(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") n.className = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else if (v !== undefined && v !== false) n.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false)
+    n.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  return n;
+}
+const $ = (id) => document.getElementById(id);
+async function api(path, options) {
+  const res = await fetch(path, options);
+  const body = await res.json();
+  if (!res.ok) throw Object.assign(new Error(body.message || res.statusText), { status: res.status });
+  return body;
+}
+
+let setup, selected = "call-02", actingAs = "reviewer", inboxTab = "pending", replaying = false;
+const ruleName = (id) => setup.rules.find((r) => r.id === id)?.name ?? "";
+const detail = (item, label) => item.request?.details?.find((d) => d.label === label)?.value ?? "";
+
+function renderCalls() {
+  $("calls").replaceChildren(...setup.calls.map((c) =>
+    el("button", { class: "callbtn", "aria-pressed": String(c.id === selected),
+                   onclick: () => { selected = c.id; renderCalls(); renderTranscript(); } },
+       el("b", {}, c.id), el("span", {}, c.summary))));
+}
+
+function textWithQuote(text, quote) {
+  const i = quote ? text.indexOf(quote) : -1;
+  if (i < 0) return [text];
+  return [text.slice(0, i), el("mark", {}, quote), text.slice(i + quote.length)];
+}
+
+const LABEL = { flag: "FLAGGED", review: "TO REVIEW", pass: "PASSED", error: "ERROR" };
+
+function lineNode(line, index, result) {
+  if (line.speaker === "customer") {
+    return el("div", { class: "line customer" }, el("div", { class: "who" }, `Customer · line ${index}`), line.text);
+  }
+  if (!result) {
+    return el("div", { class: "line pending", id: `line-${index}` },
+      el("div", { class: "who" }, `Salesperson · line ${index}`, el("span", {}, "· not checked yet")), line.text);
+  }
+  const j = result.judgement;
+  const kids = [el("div", { class: "who" }, `Salesperson · line ${index}`, el("span", { class: `badge ${result.outcome}` }, LABEL[result.outcome])),
+                el("div", {}, ...textWithQuote(line.text, j.quote))];
+  if (result.outcome !== "pass" || j.ruleId !== "none") {
+    kids.push(el("div", { class: "why" },
+      el("div", {}, j.ruleId === "none" ? "No rule" : `${j.ruleId} ${ruleName(j.ruleId)}`),
+      el("div", { class: "conf" }, el("span", { class: "bar", title: "The blue mark is the 0.80 threshold" },
+          el("i", { style: `width:${Math.round(j.confidence * 100)}%` }), el("s")),
+        `confidence ${j.confidence.toFixed(2)}`),
+      el("div", {}, j.problem ? `Judge's reply not trusted: ${j.problem}` : j.reason),
+      result.requestId ? el("div", {}, "Waiting in the review inbox →") : null));
+  }
+  return el("div", { class: `line ${result.outcome}`, id: `line-${index}` }, ...kids);
+}
+
+function renderTranscript(results = {}) {
+  const call = setup.calls.find((c) => c.id === selected);
+  $("transcript").replaceChildren(...call.lines.map((l, i) => lineNode(l, i, results[i])));
+}
+
+function replay() {
+  if (replaying) return;
+  replaying = true;
+  $("replay").disabled = true;
+  $("summary").textContent = "Judging each salesperson line…";
+  renderTranscript();
+  const call = setup.calls.find((c) => c.id === selected);
+  const results = {};
+  const source = new EventSource(`/api/replay?call=${encodeURIComponent(selected)}`);
+  const finish = (message) => {
+    source.close();
+    replaying = false;
+    $("replay").disabled = false;
+    const all = Object.values(results);
+    const n = (o) => all.filter((r) => r.outcome === o).length;
+    $("summary").textContent = message ??
+      `${all.length} lines: ${n("flag")} flagged, ${n("pass")} passed, ${n("review")} to review`;
+    loadInbox();
+  };
+  source.addEventListener("line", (e) => {
+    const r = JSON.parse(e.data);
+    results[r.lineIndex] = r;
+    $(`line-${r.lineIndex}`)?.replaceWith(lineNode(call.lines[r.lineIndex], r.lineIndex, r));
+    if (r.requestId) loadInbox();
+  });
+  source.addEventListener("done", () => finish());
+  source.addEventListener("failed", (e) => finish(`Failed: ${JSON.parse(e.data).message}`));
+  source.onerror = () => finish("Lost the connection to CallGuard.");
+}
+
+async function decide(item, decision, comment, errBox) {
+  errBox.textContent = "";
+  try {
+    await api("/api/respond", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ requestId: item.requestId, decision, comment, as: actingAs }) });
+    loadInbox();
+  } catch (e) {
+    errBox.textContent = e.status === 403
+      ? `Refused by Lunnoa (403): ${e.message}. Switch to "compliance reviewer" to decide.`
+      : `Refused (${e.status}): ${e.message}`;
+  }
+}
+
+function card(item) {
+  const comment = el("textarea", { placeholder: "Comment for the record (optional)", "aria-label": "Comment" });
+  const err = el("div", { class: "err" });
+  const decided = item.status !== "pending";
+  return el("div", { class: `card ${item.status}` },
+    el("div", { class: "meta" }, `${detail(item, "Call")} · line ${detail(item, "Line")} · ${detail(item, "Rule")} ${ruleName(detail(item, "Rule"))} · confidence ${detail(item, "Judge confidence")}`),
+    el("div", { class: "quote" }, `“${detail(item, "Exact words")}”`),
+    el("div", { class: "meta" }, detail(item, "Judge reason")),
+    decided
+      ? el("div", { class: "actions" },
+          el("span", { class: `badge ${item.status === "approved" ? "flag" : "pass"}` },
+             item.status === "approved" ? "CONFIRMED BREACH" : "CLEARED"),
+          el("button", { class: "ghost", onclick: () => showAttestation(item.requestId) }, "View attestation"))
+      : [comment, el("div", { class: "actions" },
+          el("button", { class: "approve", onclick: () => decide(item, "approved", comment.value, err) }, "Approve: it is a breach"),
+          el("button", { class: "reject", onclick: () => decide(item, "rejected", comment.value, err) }, "Reject: not a breach")), err]);
+}
+
+async function loadInbox() {
+  try {
+    const page = await api(`/api/inbox?status=${inboxTab}`);
+    $("tab-pending").textContent = inboxTab === "pending" ? `Waiting (${page.items.length})` : "Waiting";
+    $("inbox").replaceChildren(...(page.items.length ? page.items.map(card)
+      : [el("div", { class: "empty" }, inboxTab === "pending" ? "Nothing waiting. Replay a call to fill the inbox." : "No decisions yet.")]));
+  } catch (e) {
+    $("inbox").replaceChildren(el("div", { class: "err" }, `Could not load the inbox: ${e.message}`));
+  }
+}
+
+async function showAttestation(id) {
+  const a = await api(`/api/attestation?id=${encodeURIComponent(id)}`);
+  const rows = [
+    ["Status", a.status], ["Title", a.title],
+    ["Roles allowed", (a.policy?.roleIds ?? []).join(", ")],
+    ["Four-eyes", a.policy?.requesterMayNotApprove ? "on: the requester may not decide" : "off"],
+    ["Approvals needed", a.requiredCount], ["Started by", a.requestedByWorkspaceUserId],
+    ...(a.request?.details ?? []).map((d) => [d.label, d.value]),
+    ["Request hash", el("code", {}, a.requestHash)],
+    ...(a.decisions ?? []).map((d, i) => [`Decision ${i + 1}`,
+      `${d.decision} by ${d.decidedBy} at ${d.decidedAt}${d.comment ? ` – “${d.comment}”` : ""}`]),
+  ];
+  $("att-body").replaceChildren(el("dl", {}, ...rows.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)])));
+  $("attestation").showModal();
+}
+
+function setActing(who) {
+  actingAs = who;
+  $("as-reviewer").setAttribute("aria-pressed", String(who === "reviewer"));
+  $("as-runner").setAttribute("aria-pressed", String(who === "runner"));
+}
+function setTab(tab) {
+  inboxTab = tab;
+  $("tab-pending").setAttribute("aria-pressed", String(tab === "pending"));
+  $("tab-done").setAttribute("aria-pressed", String(tab === "done"));
+  loadInbox();
+}
+$("replay").addEventListener("click", replay);
+$("as-reviewer").addEventListener("click", () => setActing("reviewer"));
+$("as-runner").addEventListener("click", () => setActing("runner"));
+$("tab-pending").addEventListener("click", () => setTab("pending"));
+$("tab-done").addEventListener("click", () => setTab("done"));
+$("att-close").addEventListener("click", () => $("attestation").close());
+
+api("/api/setup").then((s) => {
+  setup = s;
+  $("mock").hidden = !s.isMock;
+  $("conn").replaceChildren("Lunnoa: ", el("code", {}, s.lunnoaUrl), s.isMock ? " (mock)" : "");
+  const auto = new URLSearchParams(location.search).get("replay");
+  if (auto && s.calls.some((c) => c.id === auto)) selected = auto;
+  renderCalls();
+  renderTranscript();
+  loadInbox();
+  if (auto) replay();
+}).catch((e) => { $("conn").textContent = `Could not start: ${e.message}`; });
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "$schema": "../../node_modules/@lunnoa/client/schemas/agent.schema.json",
+  "kind": "agent",
+  "slug": "compliance-judge",
+  "name": "Compliance judge",
+  "description": "Judges one salesperson line from a made-up student loan call against illustrative compliance rules and replies with JSON.",
+  "model": "qwen3.8",
+  "instructions": {
+    "file": "compliance-judge.instructions.md"
+  },
+  "settings": {
+    "temperature": 0
+  }
+}
